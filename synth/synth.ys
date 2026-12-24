@@ -28,20 +28,25 @@ techmap -map +/techmap.v -map +/xilinx/arith_map.v -D LUT_SIZE=6
 
 
 # 3. Logic, flip-flops and latches
-synth -lut 6 -run fine:
+synth -noabc -run fine:
 
 # Only use flip-flop types the chip has: rising or falling clock edge, with clock enable,
 # and an optional reset to 0 or 1 (synchronous or asynchronous). Also latches.
 dfflegalize -cell $_SDFFE_PP0P_ 0 -cell $_SDFFE_PP1P_ 1 -cell $_DFFE_PP0P_ 0 -cell $_DFFE_PP1P_ 1 -cell $_SDFFE_NP0P_ 0 -cell $_SDFFE_NP1P_ 1 -cell $_DFFE_NP0P_ 0 -cell $_DFFE_NP1P_ 1 -cell $_DLATCH_PP0_ x
 
-# Logic into 6-input LUTs
+# Map latches before ff_map.v (which would turn $_DLATCH_PP0_ into LDCE) and map flip-flops
+# before ABC so ABC sees one combinational network instead of splitting per FF control set.
+techmap -map "@SYNTH@/latch_map.v"
+techmap -map +/xilinx/ff_map.v
+
+# Map logic into 6-input LUTs, preferring <=5-input LUTs (cost 1) over LUT6 (cost 2)
+# so nextpnr can pack pairs of LUT5s into one slice.
 opt_merge
-abc -lut 6
+abc -lut 5:6
 opt_merge
 
-# Map latches, LUTs and flip-flops to the chip's cells
-techmap -map "@SYNTH@/latch_map.v"
-techmap -D LUT_WIDTH=6 -map +/xilinx/lut_map.v -map +/xilinx/ff_map.v
+# Map LUTs to the chip's cells
+techmap -D LUT_WIDTH=6 -map +/xilinx/lut_map.v
 clean
 
 

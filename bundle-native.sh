@@ -2,7 +2,7 @@
 # SPDX-License-Identifier: GPL-3.0-or-later
 
 # Makes the installed tree from install-native.sh (build/native) relocatable: copies the shared
-# libraries nextpnr-himbaechel needs, other than the operating system's own, into <tree>/lib and
+# libraries nextpnr-forgefpga (nextpnr-himbaechel for the slg47910, renamed) needs, other than the operating system's own, into <tree>/lib and
 # points the binary at them, so the tree runs on a machine without the build dependencies
 # (Homebrew, MSYS2, apt packages).
 #   usage: ./bundle-native.sh <installed tree> [<destination>]
@@ -23,7 +23,7 @@ else
 	TREE=$SRC
 fi
 TREE=$(cd "$TREE" && pwd)
-BIN=$TREE/bin/nextpnr-himbaechel
+BIN=$TREE/bin/nextpnr-forgefpga
 [[ $OSTYPE == msys* || $OSTYPE == cygwin* ]] && BIN+=.exe
 mkdir -p "$TREE/lib"
 
@@ -82,6 +82,8 @@ msys* | cygwin*)
 	# executable, where Windows looks first. Windows' own DLLs (C:\\Windows) are left to the host.
 	ldd "$BIN" | awk '/=> \//{print $1, $3}' | while read -r name path; do
 		case ${path,,} in /c/windows/* | /windows/*) continue ;; esac
+		# Already in the tree (copied next to the .exe before bundling, so ldd resolves it there): keep it.
+		[[ -e $TREE/bin/$name ]] && continue
 		cp -L "$path" "$TREE/bin/$name"
 	done
 	# Carry in what the copied DLLs need, until nothing new turns up.

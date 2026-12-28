@@ -78,7 +78,46 @@ and Yosys by `.github/versions.env`; to bump nextpnr and the database run
 `./bundle-native.sh build/native <destination>` copies the native build and the libraries it needs
 into a folder that runs on a machine without the build dependencies. CI tests it in a minimal container
 on Linux, and on clean macOS and Windows runners for releases or when the workflow is started by hand.
-On Linux the C library stays the host's: a package built on Ubuntu 24.04 needs glibc 2.38 or newer.
+On Linux the C library stays the host's, so the package is built on Ubuntu 22.04 (CI's `ubuntu-22.04`
+runner) and needs glibc 2.35 or newer: Ubuntu 22.04 and later, Debian 12 and later. CI checks the glibc
+symbols of every binary and library (`.github/scripts/check-glibc.sh`) and runs the package in an
+`ubuntu:22.04` container.
+
+## Release archives
+
+A release is made for one release of YosysHQ's oss-cad-suite, and named after its date: the tag is
+`YYYY-MM-DD` (say `2026-12-23`) and CI attaches one archive per platform, `BUILD-INFO.json` and
+`SHA256SUMS`. The suite's date is not the commit's: every archive was tested with that suite's Yosys, and
+`BUILD-INFO.json` (the same form as openXC7's) gives its date as `yosys-release-tag`. Start it by hand
+on main (Actions, Build, with `date` and `publish`); without a date the newest suite with all three
+platforms is used. `.github/scripts/yosys-pairing.py` picks the suite and is adapted from openXC7's
+(GPL-3.0). The archives:
+
+    forgefpga-toolchain-linux-x86-64-<YYYYMMDD>.tgz
+    forgefpga-toolchain-darwin-arm64-<YYYYMMDD>.tgz
+    forgefpga-toolchain-windows-amd64-<YYYYMMDD>.tgz
+
+Each has `bin/`, `lib/` and `share/` at its root, like openXC7's toolchain archives:
+`bin/nextpnr-forgefpga` (its libraries in `lib/`), `bin/forgefpga-flow`, which runs the flow with that
+binary (`forgefpga-flow <top> <pins.pcf> <out dir> <sources>...`), `bin/forgefpga-flow.cmd` on Windows
+(it finds a bash for the script: next to itself, on the PATH or Git for Windows'), `share/forgefpga-flow/` with the flow scripts, tools and device database, and `BUILD-INFO.json`
+with the revisions and `yosys-release-tag`. Before they are attached, every archive is unpacked and
+its own `forgefpga-flow` is run, on a clean runner (Linux in a minimal container), and the bitstream must
+equal the container build's. `.github/scripts/make-archive.sh` builds them; the name prefix is
+`ARCHIVE_PREFIX` in `.github/workflows/build.yml`.
+
+The flow needs Yosys, and runs its Python tools with the oss-cad-suite's own Python, not a `python3` it
+has to find: `bin/tabbypy3` on Linux and macOS, `lib/python3.exe` on Windows, looked for next to
+`nextpnr-forgefpga` (the archive unpacked into the suite) and next to `yosys` (the suite's `bin/` on the
+PATH). `FORGEFPGA_PYTHON=...` picks another; without a suite, `python3` on the PATH is used.
+
+### The name of the binary
+
+The nextpnr of this flow is `nextpnr-himbaechel` built with the `slg47910` architecture, and it is installed
+as `nextpnr-forgefpga` (`install-native.sh`, the Containerfile, the archives): oss-cad-suite has a
+`nextpnr-himbaechel` of its own, without `slg47910`, and with both on the PATH the wrong one could run.
+The flow calls `nextpnr-forgefpga` only. Before this change the binary kept its upstream name; an old
+`build/native` has to be rebuilt with `./install-native.sh`. Its option `--device slg47910` is unchanged.
 
 # How pin-mapping works
 

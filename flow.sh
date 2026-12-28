@@ -132,6 +132,15 @@ if [[ $ENGINE == native ]]; then
 		exit 1
 	}
 
+	# On Windows, Git Bash (Git\bin\bash.exe) prepends its own /mingw64/bin to PATH, whose DLLs
+	# conflict with oss-cad-suite/lib's when yosys runs: put the suite's lib/ and bin/ first.
+	if [[ $OSTYPE == msys* || $OSTYPE == cygwin* ]]; then
+		yosys_bin=$(dirname "$(command -v yosys)")
+		if [[ -d $yosys_bin/../lib ]]; then
+			export PATH="$yosys_bin/../lib:$yosys_bin:$PATH"
+		fi
+	fi
+
 	pick_python
 	echo "native: Python: $FORGEFPGA_PYTHON" >&2
 
@@ -147,7 +156,7 @@ if [[ $ENGINE == native ]]; then
 		echo "native: Yosys 0.$yver is older than 0.70: the bitstream may differ from the tested one" >&2
 	}
 
-	(cd "$OUT" && bash "$REPO/steps.sh" "$PINS" "$TOP")
+	(cd "$OUT" && "$BASH" "$REPO/steps.sh" "$PINS" "$TOP")
 	echo "$OUT/bitstream_spi.bin"
 
 	exit 0

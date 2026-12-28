@@ -105,14 +105,27 @@ if [[ $ENGINE == native ]]; then
 			echo "native: nextpnr or db changed since ./install-native.sh last ran: run it again" >&2
 	fi
 
-	[[ -d $NEXTPNR_BIN ]] && export PATH="$NEXTPNR_BIN:$PATH"
-
-	command -v nextpnr-forgefpga >/dev/null || {
-		echo "native: nextpnr-forgefpga not found: run ./install-native.sh (or set NEXTPNR_BIN)" >&2
-		[[ -x $NEXTPNR_BIN/nextpnr-himbaechel ]] &&
-			echo "native: $NEXTPNR_BIN has the older name nextpnr-himbaechel: it is renamed nextpnr-forgefpga, run ./install-native.sh again" >&2
-		exit 1
-	}
+	# Resolve the binary explicitly instead of prepending NEXTPNR_BIN to PATH: on Windows, a bundled
+	# nextpnr-forgefpga ships its own C++ runtime DLLs next to the .exe, which would otherwise shadow
+	# oss-cad-suite/lib's DLLs when yosys runs.
+	NEXTPNR_EXE=
+	for p in "$NEXTPNR_BIN/nextpnr-forgefpga.exe" "$NEXTPNR_BIN/nextpnr-forgefpga"; do
+		if [[ -f $p && -x $p ]]; then
+			NEXTPNR_EXE=$(host_tool_path "$p")
+			break
+		fi
+	done
+	if [[ -z $NEXTPNR_EXE ]]; then
+		if p=$(command -v nextpnr-forgefpga 2>/dev/null); then
+			NEXTPNR_EXE=$(host_tool_path "$p")
+		else
+			echo "native: nextpnr-forgefpga not found: run ./install-native.sh (or set NEXTPNR_BIN)" >&2
+			[[ -x $NEXTPNR_BIN/nextpnr-himbaechel ]] &&
+				echo "native: $NEXTPNR_BIN has the older name nextpnr-himbaechel: it is renamed nextpnr-forgefpga, run ./install-native.sh again" >&2
+			exit 1
+		fi
+	fi
+	export NEXTPNR_EXE
 
 	command -v yosys >/dev/null || {
 		echo "native: yosys not found" >&2

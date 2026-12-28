@@ -69,7 +69,9 @@ setlocal
 set "HERE=%~dp0"
 set "BASH="
 if exist "%HERE%bash.exe" set "BASH=%HERE%bash.exe"
-if not defined BASH for %%B in (bash.exe) do if not "%%~$PATH:B"=="" set "BASH=%%~$PATH:B"
+if not defined BASH for /f "delims=" %%B in ('where bash.exe 2^>nul') do if not defined BASH (
+  if /i not "%%~dpB"=="%SystemRoot%\System32\" if /i not "%%~dpB"=="%SystemRoot%\Sysnative\" if /i not "%%~dpB"=="%SystemRoot%\SysWOW64\" set "BASH=%%B"
+)
 if not defined BASH if exist "%ProgramFiles%\Git\bin\bash.exe" set "BASH=%ProgramFiles%\Git\bin\bash.exe"
 if not defined BASH if exist "%ProgramFiles(x86)%\Git\bin\bash.exe" set "BASH=%ProgramFiles(x86)%\Git\bin\bash.exe"
 if not defined BASH (

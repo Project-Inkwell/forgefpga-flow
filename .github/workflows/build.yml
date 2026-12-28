@@ -378,7 +378,9 @@ jobs:
         run: |
           set "PATH=%RUNNER_TEMP%\suite\oss-cad-suite\bin;%RUNNER_TEMP%\suite\oss-cad-suite\lib;%SystemRoot%\System32;%SystemRoot%"
           call dist\archive\bin\forgefpga-flow.cmd %DESIGN_TOP% %DESIGN_PINS% out %DESIGN_SOURCES% > flow.log 2>&1
+          set "rc=%ERRORLEVEL%"
           type flow.log
+          if not "%rc%"=="0" exit /b %rc%
           findstr /R /C:"native: Python: .*python3.exe" flow.log
 
       - name: Upload the bitstream
